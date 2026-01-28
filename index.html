@@ -8,89 +8,166 @@
 
   <style>
     :root{
-      --bg:#0b0f14; --fg:#e8eef7;
-      --panel: rgba(0,0,0,0.84);
-      --border: rgba(255,255,255,0.12);
-      --shadow: rgba(0,0,0,0.6);
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sys: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      --bg:#000;
+      --panel: rgba(0,0,0,0.90);
+      --border: rgba(255,255,255,0.10);
+      --shadow: rgba(0,0,0,0.7);
     }
 
-    html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:var(--sys);}
-    .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:999999}
+    html,body{height:100%;margin:0;background:var(--bg);}
+
+    /* Overlay shell */
+    .overlay{
+      position:fixed; inset:0;
+      display:none;
+      align-items:center;
+      justify-content:center;
+      z-index:999999;
+      background: rgba(0,0,0,0.85);
+    }
     .overlay.show{display:flex}
 
-    .panel{
-      width:min(940px,92vw);height:min(620px,82vh);
-      border-radius:16px;border:1px solid var(--border);
-      background:var(--panel);
-      box-shadow:0 18px 60px var(--shadow);
+    /* Final view container */
+    .stage{
+      width: min(980px, 96vw);
+      height: min(680px, 90vh);
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      box-shadow: 0 22px 80px var(--shadow);
       overflow:hidden;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      position:relative;
     }
 
-    .content{height:100%;display:flex;align-items:center;justify-content:center}
+    /* Image: fill container nicely */
+    .reveal-img{
+      width: 100%;
+      height: 100%;
+      object-fit: contain; /* change to cover if you want it cropped/full */
+      opacity: 0;
+      transform: scale(0.98);
+      transition: opacity 450ms ease, transform 450ms ease;
+      user-select:none;
+      -webkit-user-drag:none;
+    }
+    .reveal-img.show{
+      opacity: 1;
+      transform: scale(1);
+    }
 
+    /* Optional: tap hint (very subtle, disappears) */
+    .hint{
+      position:absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(255,255,255,0.55);
+      font: 12px/1.2 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      letter-spacing: .2px;
+      opacity: 0;
+      transition: opacity 350ms ease;
+      pointer-events:none;
+    }
+    .hint.show{ opacity: 1; }
+    .hint.hide{ opacity: 0; }
+
+    /* Blackout */
     .blackout{
-      position:fixed;inset:0;z-index:999998;
-      display:none;background:#000;
+      position:fixed; inset:0;
+      z-index:999998;
+      display:none;
+      background:#000;
     }
     .blackout.show{display:block}
 
-    .reveal-img{
-      width:min(520px,90vw);
-      height:auto;
-      border-radius:16px;
-      border:1px solid rgba(255,255,255,0.12);
-      box-shadow:0 20px 60px rgba(0,0,0,0.7);
+    /* Mobile-friendly sizing */
+    @media (max-width: 520px){
+      .stage{
+        width: 96vw;
+        height: 86vh;
+        border-radius: 14px;
+      }
     }
   </style>
 </head>
 
 <body>
-
-  <div id="overlay" class="overlay">
-    <div class="panel">
-      <div id="overlayContent" class="content"></div>
+  <div id="overlay" class="overlay" aria-hidden="true">
+    <div class="stage" id="stage">
+      <img id="img" class="reveal-img" src="" alt="">
+      <div id="hint" class="hint">tap to fullscreen</div>
     </div>
   </div>
 
-  <div id="blackout" class="blackout"></div>
+  <div id="blackout" class="blackout" aria-hidden="true"></div>
 
   <script>
     // ===== CONFIG =====
-    // Change path if needed
-    const REVEAL_IMAGE_SRC = "assets/gorilla.webp";
+    const REVEAL_IMAGE_SRC = "assets/gorilla.webp"; // your uploaded path
+    const PRE_DELAY_MS = 2500;       // time before blackout
+    const BLACKOUT_MS = 5000;        // blackout duration
+    const AUTO_CLOSE_AFTER_MS = 6500; // after image shows (best-effort)
     // ==================
 
     const $ = (id) => document.getElementById(id);
-    let timers = [];
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-    function sleep(ms){ return new Promise(r => timers.push(setTimeout(r, ms))); }
-
-    function showOverlay(html){
-      $("overlayContent").innerHTML = html;
-      $("overlay").classList.add("show");
-    }
-
-    function blackout(ms){
+    async function blackout(ms){
       $("blackout").classList.add("show");
-      return sleep(ms).then(()=> $("blackout").classList.remove("show"));
+      await sleep(ms);
+      $("blackout").classList.remove("show");
     }
 
-    async function runSequence(){
-      // simulate activity time
-      await sleep(3000);
-
-      // blackout for 5 seconds
-      await blackout(5000);
-
-      // image-only final screen
-      showOverlay(`
-        <img class="reveal-img" src="${REVEAL_IMAGE_SRC}" alt="">
-      `);
+    async function tryFullscreen(){
+      // Fullscreen usually requires a user tap. We still attempt it.
+      const el = $("stage");
+      try {
+        if (el.requestFullscreen) await el.requestFullscreen();
+        else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+      } catch (_) {}
     }
 
-    runSequence();
+    function bestEffortClose(){
+      // Many mobile browsers won't allow script-closing a tab opened directly.
+      try { window.close(); } catch (_) {}
+    }
+
+    async function run(){
+      // Small lead-in
+      await sleep(PRE_DELAY_MS);
+
+      // Blackout
+      await blackout(BLACKOUT_MS);
+
+      // Show overlay + image (image-only)
+      $("overlay").classList.add("show");
+      const img = $("img");
+      img.src = REVEAL_IMAGE_SRC;
+
+      // Fade-in when loaded (or after a short fallback)
+      let shown = false;
+      img.onload = () => {
+        img.classList.add("show");
+        shown = true;
+      };
+      setTimeout(() => { if (!shown) img.classList.add("show"); }, 500);
+
+      // Subtle hint to tap for fullscreen (since auto fullscreen is restricted)
+      const hint = $("hint");
+      hint.classList.add("show");
+      setTimeout(() => hint.classList.add("hide"), 2200);
+
+      // Tap anywhere on the stage to fullscreen
+      $("stage").addEventListener("click", tryFullscreen, { once: true });
+
+      // Best-effort auto-close later
+      setTimeout(bestEffortClose, AUTO_CLOSE_AFTER_MS);
+    }
+
+    run();
   </script>
 </body>
 </html>
