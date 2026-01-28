@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>QR Prank Hub</title>
+  <style>
+    :root { --bg:#0b0f14; --fg:#e8eef7; --muted:#8aa0b6; }
+    html,body { height:100%; margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: var(--bg); color: var(--fg); }
+    a { color: #7cc7ff; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 20px; }
+    .card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      backdrop-filter: blur(8px);
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p { margin: 8px 0; color: var(--muted); line-height: 1.5; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+    button {
+      width: 100%;
+      text-align:left;
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.05);
+      color: var(--fg);
+      cursor: pointer;
+      transition: transform .05s ease, background .2s ease;
+    }
+    button:active { transform: scale(0.99); }
+    button:hover { background: rgba(255,255,255,0.08); }
+    .btn-title { display:block; font-weight: 700; margin-bottom: 6px; }
+    .btn-sub { display:block; color: var(--muted); font-size: 13px; }
+
+    /* Overlay base */
+    .overlay {
+      position: fixed; inset: 0;
+      display:none;
+      align-items:center; justify-content:center;
+      z-index: 999999;
+    }
+    .overlay.show { display:flex; }
+    .panel {
+      width: min(940px, 92vw);
+      height: min(620px, 82vh);
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(0,0,0,0.82);
+      box-shadow: 0 18px 60px rgba(0,0,0,0.6);
+      overflow:hidden;
+      position: relative;
+    }
+    .panel-header {
+      height: 44px;
+      display:flex; align-items:center; justify-content:space-between;
+      padding: 0 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.06);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .dots { display:flex; gap:8px; }
+    .dot { width:10px; height:10px; border-radius:999px; background: rgba(255,255,255,0.18); }
+    .close {
+      cursor:pointer;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.06);
+      color: var(--fg);
+      font-size: 12px;
+    }
+    .content { padding: 14px; height: calc(100% - 44px); overflow:auto; }
+
+    /* Terminal style */
+    .terminal { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; color:#b7ffb7; font-size: 13px; line-height: 1.45; }
+    .terminal .dim { color: rgba(183,255,183,0.55); }
+    .terminal .warn { color: #ffe08a; }
+    .terminal .err { color: #ff8a8a; }
+    .big {
+      font-size: 26px; font-weight: 800; letter-spacing: 0.2px;
+      margin: 10px 0 6px;
+    }
+    .count { font-size: 18px; color: #fff; margin-top: 10px; }
+    .pill {
+      display:inline-block; padding: 6px 10px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.06);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    /* Fake iOS/Android alert look */
+    .alert-box {
+      width: min(420px, 86vw);
+      margin: 14px auto;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.10);
+      border: 1px solid rgba(255,255,255,0.14);
+      padding: 16px;
+      text-align:center;
+    }
+    .alert-title { font-weight:800; font-size: 16px; margin-bottom: 6px; }
+    .bar {
+      height: 10px; border-radius: 999px;
+      background: rgba(255,255,255,0.10);
+      overflow:hidden;
+      border: 1px solid rgba(255,255,255,0.12);
+      margin-top: 12px;
+    }
+    .bar > div { height:100%; width:0%; background: rgba(255,255,255,0.35); }
+
+    /* Freeze overlay illusion */
+    .freeze {
+      position: fixed; inset:0; z-index: 999998;
+      display:none;
+      background: rgba(10,10,10,0.92);
+      color: #fff;
+      align-items:center; justify-content:center;
+      flex-direction: column;
+      text-align:center;
+      padding: 20px;
+    }
+    .freeze.show { display:flex; }
+    .spinner {
+      width: 44px; height: 44px; border-radius: 999px;
+      border: 4px solid rgba(255,255,255,0.2);
+      border-top-color: rgba(255,255,255,0.9);
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg);} }
+
+    /* Flash / glitch */
+    .flash {
+      position: fixed; inset:0; z-index: 999997;
+      display:none;
+      background: #fff;
+      opacity: 0;
+      pointer-events:none;
+    }
+    .flash.show { display:block; animation: flash .18s ease-in-out 0s 6 alternate; }
+    @keyframes flash { from {opacity:0;} to {opacity:0.85;} }
+
+    /* Faux “blackout for 5 seconds” (visual only) */
+    .blackout {
+      position: fixed; inset:0; z-index: 999996;
+      display:none;
+      background: #000;
+      align-items:center; justify-content:center;
+      color: #fff;
+      font-weight:800;
+      letter-spacing: .4px;
+    }
+    .blackout.show { display:flex; }
+
+    .foot { margin-top: 12px; font-size: 12px; color: var(--muted); }
+    code { color:#cfe6ff; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>QR Prank Hub (Harmless)</h1>
+      <p>
+        Pick a prank mode below. Each one is just a <b>visual browser effect</b> and resets automatically.
+        You can link directly to a mode with <code>?mode=1</code> … <code>?mode=5</code>.
+      </p>
+
+      <div class="grid">
+        <button onclick="runMode(1)">
+          <span class="btn-title">1) “Fake Hack” Terminal</span>
+          <span class="btn-sub">Scrolling terminal + countdown + prank reveal</span>
+        </button>
+        <button onclick="runMode(2)">
+          <span class="btn-title">2) Fake System Alert</span>
+          <span class="btn-sub">Security scan + progress bar + reveal</span>
+        </button>
+        <button onclick="runMode(3)">
+          <span class="btn-title">3) Screen “Freeze” Illusion</span>
+          <span class="btn-sub">Frozen overlay (tab only) for ~5 seconds</span>
+        </button>
+        <button onclick="runMode(4)">
+          <span class="btn-title">4) Redirect Chain</span>
+          <span class="btn-sub">“Scanning…” → “Analyzing…” → prank</span>
+        </button>
+        <button onclick="runMode(5)">
+          <span class="btn-title">5) Sound + Flash Scare</span>
+          <span class="btn-sub">Tap to start: beep + flashes + reveal</span>
+        </button>
+      </div>
+
+      <p class="foot">
+        Tip: For QR codes, host this file and point the QR to:
+        <code>https://your-site.com/index.html?mode=1</code> (or 2–5).
+      </p>
+    </div>
+  </div>
+
+  <!-- Terminal / Alert overlay -->
+  <div id="overlay" class="overlay" role="dialog" aria-modal="true">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="dots" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        <div id="overlayTitle">Prank Mode</div>
+        <button class="close" onclick="stopAll()">Close</button>
+      </div>
+      <div id="overlayContent" class="content"></div>
+    </div>
+  </div>
+
+  <!-- Freeze -->
+  <div id="freeze" class="freeze" aria-hidden="true">
+    <div class="spinner"></div>
+    <div class="big">System Not Responding…</div>
+    <div style="color:rgba(255,255,255,0.75);max-width:520px;">
+      This is just a visual prank inside the browser tab. It will clear automatically.
+    </div>
+  </div>
+
+  <!-- Flash + blackout -->
+  <div id="flash" class="flash"></div>
+  <div id="blackout" class="blackout">
+    <div>LOADING…</div>
+  </div>
+
+  <script>
+    // --- Utilities ---
+    const $ = (id) => document.getElementById(id);
+    let timers = [];
+
+    function setTimer(fn, ms) {
+      const t = setTimeout(fn, ms);
+      timers.push(t);
+      return t;
+    }
+
+    function clearTimers() {
+      for (const t of timers) clearTimeout(t);
+      timers = [];
+    }
+
+    function showOverlay(title, html) {
+      $("overlayTitle").textContent = title;
+      $("overlayContent").innerHTML = html;
+      $("overlay").classList.add("show");
+      // Scroll to bottom if terminal
+      setTimer(() => { $("overlayContent").scrollTop = $("overlayContent").scrollHeight; }, 50);
+    }
+
+    function hideOverlay() {
+      $("overlay").classList.remove("show");
+      $("overlayContent").innerHTML = "";
+    }
+
+    function stopAll() {
+      clearTimers();
+      hideOverlay();
+      $("freeze").classList.remove("show");
+      $("flash").classList.remove("show");
+      $("blackout").classList.remove("show");
+      // Remove any temporary handlers
+      document.body.onclick = null;
+      document.body.onkeydown = null;
+      history.replaceState({}, "", location.pathname); // clears query params
+    }
+
+    function startBlackout(ms=5000) {
+      $("blackout").classList.add("show");
+      setTimer(() => $("blackout").classList.remove("show"), ms);
+    }
+
+    function reveal(html, title="PRANK 😄") {
+      // Optional 5s "blackout" illusion before reveal
+      startBlackout(5000);
+      setTimer(() => showOverlay(title, html), 5050);
+    }
+
+    // --- Mode 1: Fake Hack Terminal ---
+    function mode1() {
+      const lines = [
+        "<span class='dim'>Initializing session…</span>",
+        "Establishing secure channel… <span class='warn'>OK</span>",
+        "Enumerating device profiles… <span class='warn'>OK</span>",
+        "Injecting <span class='err'>payload</span>… <span class='warn'>SIMULATION</span>",
+        "Bypassing firewall… <span class='warn'>OK</span>",
+        "Decrypting tokens… <span class='warn'>OK</span>",
+        "<span class='dim'>Note: Browser simulation only.</span>",
+        "Compiling report…",
+      ];
+
+      let i = 0;
+      let countdown = 5;
+
+      showOverlay("Mode 1 — Terminal Simulation",
+        `<div class="terminal">
+          <div class="pill">SIMULATION</div>
+          <div id="term"></div>
+          <div class="count" id="count"></div>
+        </div>`
+      );
+
+      const term = $("term");
+      const countEl = $("count");
+
+      function pushLine() {
+        if (!term) return;
+        if (i < lines.length) {
+          term.insertAdjacentHTML("beforeend", `<div>> ${lines[i++]}</div>`);
+          $("overlayContent").scrollTop = $("overlayContent").scrollHeight;
+          setTimer(pushLine, 220 + Math.random()*180);
+        } else {
+          tick();
+        }
+      }
+
+      function tick() {
+        if (!countEl) return;
+        countEl.textContent = `Blackout in ${countdown}…`;
+        countdown--;
+        if (countdown >= 0) {
+          setTimer(tick, 1000);
+        } else {
+          reveal(`
+            <div style="text-align:center">
+              <div class="big">PRANK 😂</div>
+              <p style="color:rgba(255,255,255,0.75)">Nothing happened to your phone. It was only a browser animation.</p>
+              <p><span class="pill">Harmless</span> <span class="pill">No access</span> <span class="pill">No installs</span></p>
+            </div>
+          `, "Mode 1 — Reveal");
+        }
+      }
+
+      pushLine();
+    }
+
+    // --- Mode 2: Fake System Alert ---
+    function mode2() {
+      showOverlay("Mode 2 — Security Scan",
+        `<div class="alert-box">
+          <div class="alert-title">Security Scan</div>
+          <div style="color:rgba(255,255,255,0.72);font-size:13px">
+            Please wait while we check for suspicious activity…
+          </div>
+          <div class="bar"><div id="prog"></div></div>
+          <div id="pct" style="margin-top:10px;color:rgba(255,255,255,0.75);font-size:13px">0%</div>
+          <div style="margin-top:14px" class="pill">No permissions requested</div>
+        </div>`
+      );
+
+      const bar = $("prog");
+      const pct = $("pct");
+      let p = 0;
+
+      function step() {
+        p += Math.floor(5 + Math.random()*12);
+        if (p > 100) p = 100;
+        if (bar) bar.style.width = p + "%";
+        if (pct) pct.textContent = p + "%";
+        if (p < 100) setTimer(step, 220 + Math.random()*260);
+        else {
+          reveal(`
+            <div style="text-align:center">
+              <div class="big">All Clear ✅</div>
+              <p style="color:rgba(255,255,255,0.75)">…and yes, you got pranked 😄</p>
+            </div>
+          `, "Mode 2 — Reveal");
+        }
+      }
+
+      step();
+    }
+
+    // --- Mode 3: Freeze Illusion (tab-only) ---
+    function mode3() {
+      $("freeze").classList.add("show");
+      // Prevent scrolling / interactions *in the page* (still safe, tab only)
+      const oldOverflow = document.documentElement.style.overflow;
+      document.documentElement.style.overflow = "hidden";
+
+      setTimer(() => {
+        $("freeze").classList.remove("show");
+        document.documentElement.style.overflow = oldOverflow;
+        showOverlay("Mode 3 — Reveal", `
+          <div style="text-align:center">
+            <div class="big">PRANK 😂</div>
+            <p style="color:rgba(255,255,255,0.75)">That “freeze” was just a full-screen overlay in this web page.</p>
+          </div>
+        `);
+      }, 5200);
+    }
+
+    // --- Mode 4: Redirect Chain (simulated pages) ---
+    function mode4() {
+      let stage = 0;
+      const stages = [
+        { title: "Mode 4 — Scanning…", text: "Scanning QR payload…", pill: "Stage 1/3" },
+        { title: "Mode 4 — Analyzing…", text: "Analyzing environment…", pill: "Stage 2/3" },
+        { title: "Mode 4 — Finalizing…", text: "Finalizing report…", pill: "Stage 3/3" },
+      ];
+
+      function render() {
+        const s = stages[stage];
+        showOverlay(s.title, `
+          <div style="text-align:center;margin-top:10px">
+            <div class="big">${s.text}</div>
+            <div class="spinner" style="margin:14px auto 0"></div>
+            <div style="margin-top:14px" class="pill">${s.pill}</div>
+          </div>
+        `);
+      }
+
+      render();
+
+      setTimer(() => { stage=1; render(); }, 1400);
+      setTimer(() => { stage=2; render(); }, 2800);
+      setTimer(() => {
+        reveal(`
+          <div style="text-align:center">
+            <div class="big">PRANK 😂</div>
+            <p style="color:rgba(255,255,255,0.75)">Those “redirects” were just staged screens on one page.</p>
+          </div>
+        `, "Mode 4 — Reveal");
+      }, 3900);
+    }
+
+    // --- Mode 5: Sound + Flash Scare (requires tap) ---
+    function mode5() {
+      showOverlay("Mode 5 — Tap to Start", `
+        <div style="text-align:center;margin-top:10px">
+          <div class="big">Tap anywhere to start</div>
+          <p style="color:rgba(255,255,255,0.75)">Browsers require a user tap before playing sound.</p>
+          <div class="pill">Audio + flashes</div>
+        </div>
+      `);
+
+      document.body.onclick = async () => {
+        document.body.onclick = null; // one-time
+        hideOverlay();
+
+        // Create simple beep (no external files)
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let ctx;
+        try { ctx = new AudioContext(); } catch (e) { ctx = null; }
+
+        function beep(freq=880, dur=0.08) {
+          if (!ctx) return;
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = "square";
+          o.frequency.value = freq;
+          g.gain.value = 0.06;
+          o.connect(g); g.connect(ctx.destination);
+          o.start();
+          setTimer(() => { o.stop(); }, dur*1000);
+        }
+
+        $("flash").classList.add("show");
+        beep(660); setTimer(() => beep(990), 120);
+        setTimer(() => $("flash").classList.remove("show"), 1200);
+
+        // Optional 5s visual blackout then reveal
+        reveal(`
+          <div style="text-align:center">
+            <div class="big">PRANK 😂</div>
+            <p style="color:rgba(255,255,255,0.75)">Just a beep + flash inside the browser. Nothing was hacked.</p>
+          </div>
+        `, "Mode 5 — Reveal");
+      };
+
+      // Escape key closes (desktop)
+      document.body.onkeydown = (e) => {
+        if (e.key === "Escape") stopAll();
+      };
+    }
+
+    // --- Runner ---
+    function runMode(n) {
+      stopAll(); // reset everything first
+      // Keep the mode in URL so QR can target it
+      const url = new URL(location.href);
+      url.searchParams.set("mode", String(n));
+      history.replaceState({}, "", url.toString());
+
+      switch (Number(n)) {
+        case 1: mode1(); break;
+        case 2: mode2(); break;
+        case 3: mode3(); break;
+        case 4: mode4(); break;
+        case 5: mode5(); break;
+        default:
+          showOverlay("Unknown mode", "<p>Use mode=1..5</p>");
+      }
+    }
+
+    // Auto-run if ?mode=#
+    (function init() {
+      const params = new URLSearchParams(location.search);
+      const m = params.get("mode");
+      if (m && /^[1-5]$/.test(m)) runMode(Number(m));
+    })();
+  </script>
+</body>
+</html>
